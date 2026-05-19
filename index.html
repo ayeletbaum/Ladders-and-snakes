@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>סולמות ונחשים - כפל וחילוק שברים עשרוניים</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts for Hebrew Aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&family=Varela+Round&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Varela Round', 'Rubik', sans-serif;
+      background: radial-gradient(circle, #1e1b4b 0%, #0f172a 100%);
+      overflow-x: hidden;
+    }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+    
+    /* Board Grid Zigzag adjustments */
+    .board-container {
+      aspect-ratio: 10 / 7;
+    }
+
+    /* 3D Dice Styling */
+    .dice-scene {
+      width: 80px;
+      height: 80px;
+      perspective: 300px;
+    }
+    .dice-cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 1.5s cubic-bezier(0.2, 0.8, 0.3, 1.1);
+    }
+    .dice-face {
+      position: absolute;
+      width: 80px;
+      height: 80px;
+      background: white;
+      border: 3px solid #cbd5e1;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.25rem;
+      font-weight: bold;
+      color: #1e293b;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.1), 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .face-1 { transform: rotateY(0deg) translateZ(40px); }
+    .face-6 { transform: rotateY(180deg) translateZ(40px); }
+    .face-2 { transform: rotateY(90deg) translateZ(40px); }
+    .face-5 { transform: rotateY(-90deg) translateZ(40px); }
+    .face-3 { transform: rotateX(90deg) translateZ(40px); }
+    .face-4 { transform: rotateX(-90deg) translateZ(40px); }
+
+    /* Dice dots */
+    .dots-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 80%;
+      height: 80%;
+      padding: 4px;
+    }
+    .dot {
+      background-color: #1e293b;
+      border-radius: 50%;
+      margin: auto;
+      width: 12px;
+      height: 12px;
+    }
+
+    /* Confetti canvas */
+    #confetti {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Pulse active glow */
+    .active-red-glow {
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.8);
+      border-color: rgba(239, 68, 68, 1);
+    }
+    .active-blue-glow {
+      box-shadow: 0 0 25px rgba(59, 130, 246, 0.8);
+      border-color: rgba(59, 130, 246, 1);
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen flex flex-col justify-between p-4 relative select-none">
+
+  <!-- Audio Effects (Created synthetically via Web Audio API, no external resources needed!) -->
+  <canvas id="confetti"></canvas>
+
+  <!-- Top Utilities Bar: Centered Layout using Grid on MD+ screens -->
+  <header class="w-full max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 items-center gap-3 mb-2 bg-slate-900/60 p-3 rounded-2xl border border-slate-700/50 backdrop-blur-md">
+    <!-- Left side controls (Column 1) -->
+    <div class="flex items-center gap-3 justify-start">
+      <div class="bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 px-3 py-1.5 rounded-xl font-extrabold text-xs md:text-sm tracking-wide flex items-center gap-2 shadow-lg shrink-0">
+        <i class="fa-solid fa-graduation-cap"></i>
+        <span>כיתה ו׳: שברים עשרוניים</span>
+      </div>
+      <button onclick="openRulesModal()" class="text-slate-300 hover:text-white transition-colors text-xs md:text-sm underline underline-offset-4 font-semibold shrink-0">
+        הוראות המשחק
+      </button>
+    </div>
+    
+    <!-- Center title (Column 2) - Absolutely Centered -->
+    <div class="text-center">
+      <h1 class="text-2xl lg:text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-teal-400 via-yellow-300 to-pink-500 tracking-wide inline-block">
+        סולמות ונחשים עשרוניים
+      </h1>
+    </div>
+
+    <!-- Right side buttons (Column 3) -->
+    <div class="flex items-center gap-2 justify-end">
+      <!-- Pause Game Button -->
+      <button id="pauseBtn" onclick="togglePauseGame()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all shadow-md flex items-center gap-2 text-xs md:text-sm shrink-0">
+        <i id="pauseIcon" class="fa-solid fa-pause"></i>
+        <span id="pauseText">עצור להסבר (פאוז)</span>
+      </button>
+      
+      <!-- Reset Game Button -->
+      <button onclick="confirmReset()" class="p-2 bg-slate-800 hover:bg-red-900/40 hover:text-red-400 text-slate-400 rounded-xl transition-all border border-slate-700 shrink-0" title="אפס משחק">
+        <i class="fa-solid fa-rotate-left text-base"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Banner Overlay -->
+  <div id="turnBanner" class="fixed top-24 left-1/2 transform -translate-x-1/2 z-40 transition-all duration-500 scale-0 opacity-0">
+    <div id="turnBannerContent" class="px-8 py-3 rounded-full text-xl md:text-2xl font-black shadow-2xl border-2 flex items-center gap-3">
+      <!-- Generated dynamically -->
+    </div>
+  </div>
+
+  <!-- Main Game Layout Grid (Split Screen Panel Left, Board Center, Panel Right) -->
+  <main class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 flex-grow my-2">
+    
+    <!-- LEFT SIDE: RED TEAM PANEL -->
+    <section id="teamRedCard" class="lg:col-span-3 bg-slate-900/80 border-2 border-slate-700 rounded-3xl p-4 flex flex-col justify-between transition-all duration-300 relative overflow-hidden backdrop-blur-md">
+      <!-- Top Red Banner -->
+      <div class="absolute top-0 right-0 left-0 h-2.5 bg-red-600"></div>
+      
+      <div class="text-center pt-2">
+        <span class="text-xs font-bold text-red-400 tracking-wider uppercase">קבוצה א׳</span>
+        <h2 class="text-2xl lg:text-3xl font-black text-red-500 mt-0.5">האדומים</h2>
+      </div>
+
+      <!-- Avatar & Score Indicator -->
+      <div class="my-4 flex flex-col items-center gap-3">
+        <div class="w-24 h-24 lg:w-32 lg:h-32 rounded-full bg-gradient-to-br from-red-600 to-rose-950 flex items-center justify-center shadow-inner border-4 border-red-500/30 relative">
+          <!-- Animated Flame SVG/Emoji inside -->
+          <span class="text-5xl lg:text-6xl animate-pulse">🦁</span>
+          <!-- Active Turn Crown -->
+          <div class="absolute -top-3 -right-1 bg-yellow-400 text-slate-950 rounded-full w-8 h-8 flex items-center justify-center text-sm font-black shadow-lg border-2 border-white hidden red-turn-crown">
+            <i class="fa-solid fa-crown animate-bounce"></i>
+          </div>
+        </div>
+        <div class="bg-red-950/50 border border-red-800/40 px-4 py-2 rounded-2xl w-full text-center">
+          <span class="text-sm font-semibold text-red-300 block">משבצת נוכחית</span>
+          <span id="redSquareText" class="text-3xl lg:text-4xl font-extrabold text-white">1</span>
+        </div>
+      </div>
+
+      <!-- Custom Mini Log of Actions -->
+      <div class="bg-slate-950/60 rounded-xl p-3 flex-grow text-xs text-right text-slate-400 h-24 overflow-y-auto mb-3" id="redLog">
+        <p class="text-red-400/80">• המשחק החל! האריות האדומים מוכנים.</p>
+      </div>
+
+      <div class="text-center text-sm text-red-400 font-bold animate-pulse py-1 rounded-lg bg-red-500/10 hidden" id="redTurnNotice">
+        תורכם לשחק! גלגלו קובייה
+      </div>
+    </section>
+
+    <!-- CENTER: THE GAME BOARD -->
+    <section class="lg:col-span-6 bg-slate-950/70 border-4 border-slate-800 rounded-3xl p-3 relative flex flex-col justify-between shadow-2xl">
+      <!-- Board Overlay for Visual Effects / Pause Overlay -->
+      <div id="boardPauseOverlay" class="absolute inset-0 bg-slate-950/90 rounded-2xl z-20 flex flex-col items-center justify-center hidden">
+        <div class="text-center p-6 max-w-md bg-slate-900 border border-amber-500/40 rounded-3xl shadow-2xl">
+          <span class="text-6xl text-amber-500 animate-bounce block mb-4"><i class="fa-solid fa-circle-pause"></i></span>
+          <h3 class="text-2xl font-black text-amber-400 mb-2">המשחק נעצר להסבר</h3>
+          <p class="text-slate-300 text-base mb-6">הסבר של המורה על כפל וחילוק שברים עשרוניים. הקליקו על הכפתור למטה כדי להמשיך לשחק!</p>
+          <button onclick="togglePauseGame()" class="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl transition-all shadow-md">
+            חזרה למשחק <i class="fa-solid fa-play mr-2"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- BOARD WORKSPACE -->
+      <div class="relative w-full overflow-hidden rounded-xl border-2 border-slate-800 bg-slate-900" style="padding-bottom: 70%;"> <!-- 10:7 aspect ratio structure -->
+        <div id="snakesLaddersBoard" class="absolute inset-0 grid grid-cols-10 grid-rows-7 gap-0.5 p-1">
+          <!-- Game board cells generated programmatically via JS -->
+        </div>
+
+        <!-- Canvas for drawing Snakes & Ladders on top -->
+        <canvas id="boardCanvas" class="absolute inset-0 pointer-events-none z-10"></canvas>
+      </div>
+
+      <!-- BOTTOM CONTROL ZONE: DICE & ROLL ACTIONS -->
+      <div class="mt-3 flex flex-col md:flex-row items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 p-3 rounded-2xl">
+        
+        <!-- Turn Status Indicator -->
+        <div class="text-right flex-1">
+          <span class="text-xs text-slate-400 font-semibold block">סטטוס משחק:</span>
+          <span id="currentStatusMsg" class="text-base md:text-lg font-black text-teal-400">האדומים מתחילים!</span>
+        </div>
+
+        <!-- Central Interactive 3D styled Dice -->
+        <div class="flex items-center gap-4">
+          <div class="dice-scene" id="diceWrapper" onclick="rollDice()">
+            <div class="dice-cube" id="diceCube">
+              <!-- Face 1 -->
+              <div class="dice-face face-1">
+                <div class="dots-grid">
+                  <div></div><div></div><div></div>
+                  <div></div><div class="dot"></div><div></div>
+                  <div></div><div></div><div></div>
+                </div>
+              </div>
+              <!-- Face 6 -->
+              <div class="dice-face face-6">
+                <div class="dots-grid">
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                </div>
+              </div>
+              <!-- Face 2 -->
+              <div class="dice-face face-2">
+                <div class="dots-grid">
+                  <div class="dot"></div><div></div><div></div>
+                  <div></div><div></div><div></div>
+                  <div></div><div></div><div class="dot"></div>
+                </div>
+              </div>
+              <!-- Face 5 -->
+              <div class="dice-face face-5">
+                <div class="dots-grid">
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                  <div></div><div class="dot"></div><div></div>
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                </div>
+              </div>
+              <!-- Face 3 -->
+              <div class="dice-face face-3">
+                <div class="dots-grid">
+                  <div class="dot"></div><div></div><div></div>
+                  <div></div><div class="dot"></div><div></div>
+                  <div></div><div></div><div class="dot"></div>
+                </div>
+              </div>
+              <!-- Face 4 -->
+              <div class="dice-face face-4">
+                <div class="dots-grid">
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                  <div></div><div></div><div></div>
+                  <div class="dot"></div><div></div><div class="dot"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Roll Button -->
+          <div class="flex flex-col gap-1">
+            <button id="rollBtn" onclick="rollDice()" class="px-6 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 text-lg font-black rounded-xl shadow-lg shadow-orange-500/20 active:scale-95 transition-all flex items-center gap-2">
+              <i class="fa-solid fa-dice animate-spin"></i>
+              <span>גלגל קובייה!</span>
+            </button>
+            <span class="text-[10px] text-center text-slate-500">או לחצו על הקובייה</span>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex-1 flex gap-3 text-xs justify-end items-center">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-emerald-500 rounded-full inline-block"></span> סולם (מזנק!)</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 bg-rose-500 rounded-full inline-block"></span> נחש (מחליק!)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDE: BLUE TEAM PANEL -->
+    <section id="teamBlueCard" class="lg:col-span-3 bg-slate-900/80 border-2 border-slate-700 rounded-3xl p-4 flex flex-col justify-between transition-all duration-300 relative overflow-hidden backdrop-blur-md">
+      <!-- Top Blue Banner -->
+      <div class="absolute top-0 right-0 left-0 h-2.5 bg-blue-600"></div>
+      
+      <div class="text-center pt-2">
+        <span class="text-xs font-bold text-blue-400 tracking-wider uppercase">קבוצה ב׳</span>
+        <h2 class="text-2xl lg:text-3xl font-black text-blue-500 mt-0.5">הכחולים</h2>
+      </div>
+
+      <!-- Avatar & Score Indicator -->
+      <div class="my-4 flex flex-col items-center gap-3">
+        <div class="w-24 h-24 lg:w-32 lg:h-32 rounded-full bg-gradient-to-br from-blue-600 to-indigo-950 flex items-center justify-center shadow-inner border-4 border-blue-500/30 relative">
+          <!-- Animated Flame SVG/Emoji inside -->
+          <span class="text-5xl lg:text-6xl animate-pulse">🐬</span>
+          <!-- Active Turn Crown -->
+          <div class="absolute -top-3 -left-1 bg-yellow-400 text-slate-950 rounded-full w-8 h-8 flex items-center justify-center text-sm font-black shadow-lg border-2 border-white hidden blue-turn-crown">
+            <i class="fa-solid fa-crown animate-bounce"></i>
+          </div>
+        </div>
+        <div class="bg-blue-950/50 border border-blue-800/40 px-4 py-2 rounded-2xl w-full text-center">
+          <span class="text-sm font-semibold text-blue-300 block">משבצת נוכחית</span>
+          <span id="blueSquareText" class="text-3xl lg:text-4xl font-extrabold text-white">1</span>
+        </div>
+      </div>
+
+      <!-- Custom Mini Log of Actions -->
+      <div class="bg-slate-950/60 rounded-xl p-3 flex-grow text-xs text-right text-slate-400 h-24 overflow-y-auto mb-3" id="blueLog">
+        <p class="text-blue-400/80">• המשחק החל! הדולפינים הכחולים מוכנים.</p>
+      </div>
+
+      <div class="text-center text-sm text-blue-400 font-bold animate-pulse py-1 rounded-lg bg-blue-500/10 hidden" id="blueTurnNotice">
+        תורכם לשחק! גלגלו קובייה
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Giant Interactive Math Challenge Modal (Center) -->
+  <div id="mathModal" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md hidden transition-all duration-300">
+    <div id="modalBox" class="w-full max-w-3xl bg-slate-900 border-4 rounded-3xl overflow-hidden shadow-2xl transition-all duration-300">
+      
+      <!-- Modal Header (Adapts to challenge difficulty/theme) -->
+      <div id="modalHeader" class="p-5 flex justify-between items-center border-b border-slate-800 bg-gradient-to-r text-slate-950 font-black">
+        <div class="flex items-center gap-3">
+          <span id="modalTypeBadge" class="bg-white/95 text-slate-900 px-3.5 py-1.5 rounded-xl text-sm font-bold shadow">
+            משימת שברים עשרוניים
+          </span>
+          <h3 id="modalTitle" class="text-lg md:text-xl font-extrabold text-white">אתגר מתמטי!</h3>
+        </div>
+        <div class="flex items-center gap-3">
+          <!-- Timer Display with ring indicator -->
+          <div class="flex items-center gap-2 bg-slate-950/80 text-white px-4 py-2 rounded-xl border border-slate-700">
+            <i class="fa-regular fa-clock text-amber-400 animate-pulse"></i>
+            <span class="text-xs font-semibold">זמן נותר:</span>
+            <span id="countdownTimer" class="text-lg font-black text-amber-400 w-8 inline-block text-center">45</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 md:p-8 flex flex-col items-center">
+        <!-- Explanatory Prompt / Card Type Info -->
+        <div id="modalInstructions" class="mb-4 text-center text-slate-300 font-semibold text-sm md:text-base">
+          פתרו את התרגיל הבא כקבוצה כדי לקבוע את מיקומכם על הלוח!
+        </div>
+
+        <!-- GIANT QUESTION TEXT (Strict Left-To-Right with = on the right) -->
+        <div class="w-full text-center py-6 px-4 bg-slate-950/80 border border-slate-800 rounded-2xl mb-8 relative">
+          <span id="mathQuestion" dir="ltr" class="text-3xl md:text-5xl font-black text-teal-300 tracking-wide inline-block leading-relaxed">
+            0.5 × 0.6 = ?
+          </span>
+        </div>
+
+        <!-- 2x2 MULTIPLE CHOICE BUTTONS -->
+        <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <button onclick="submitAnswer(0)" id="choice0" class="option-btn p-5 bg-slate-800 hover:bg-slate-750 active:scale-98 text-xl md:text-2xl font-extrabold text-slate-100 rounded-2xl border-2 border-slate-700/80 transition-all flex justify-between items-center text-right shadow-md">
+            <span class="option-num text-xs bg-slate-950 text-slate-400 w-7 h-7 rounded-full flex items-center justify-center font-bold">א</span>
+            <span id="choiceText0" class="flex-grow text-center">0.3</span>
+          </button>
+          
+          <button onclick="submitAnswer(1)" id="choice1" class="option-btn p-5 bg-slate-800 hover:bg-slate-750 active:scale-98 text-xl md:text-2xl font-extrabold text-slate-100 rounded-2xl border-2 border-slate-700/80 transition-all flex justify-between items-center text-right shadow-md">
+            <span class="option-num text-xs bg-slate-950 text-slate-400 w-7 h-7 rounded-full flex items-center justify-center font-bold">ב</span>
+            <span id="choiceText1" class="flex-grow text-center">0.03</span>
+          </button>
+          
+          <button onclick="submitAnswer(2)" id="choice2" class="option-btn p-5 bg-slate-800 hover:bg-slate-750 active:scale-98 text-xl md:text-2xl font-extrabold text-slate-100 rounded-2xl border-2 border-slate-700/80 transition-all flex justify-between items-center text-right shadow-md">
+            <span class="option-num text-xs bg-slate-950 text-slate-400 w-7 h-7 rounded-full flex items-center justify-center font-bold">ג</span>
+            <span id="choiceText2" class="flex-grow text-center">3</span>
+          </button>
+          
+          <button onclick="submitAnswer(3)" id="choice3" class="option-btn p-5 bg-slate-800 hover:bg-slate-750 active:scale-98 text-xl md:text-2xl font-extrabold text-slate-100 rounded-2xl border-2 border-slate-700/80 transition-all flex justify-between items-center text-right shadow-md">
+            <span class="option-num text-xs bg-slate-950 text-slate-400 w-7 h-7 rounded-full flex items-center justify-center font-bold">ד</span>
+            <span id="choiceText3" class="flex-grow text-center">30</span>
+          </button>
+        </div>
+
+        <!-- Realtime Hints / Interactive Toggle-to-Show Hint -->
+        <div id="mathHelpTips" class="w-full text-center text-slate-400 text-xs flex flex-col justify-center items-center gap-2 mt-2 min-h-[44px]">
+          <button id="showHintBtn" onclick="revealHint()" class="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-yellow-400 font-bold rounded-xl border border-slate-700 transition-all flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-lightbulb text-yellow-400"></i>
+            <span>צריכים עזרה? לחצו להצגת רמז קבוצתי</span>
+          </button>
+          <div id="hintContentBox" class="hidden bg-slate-950/50 px-5 py-2.5 rounded-xl border border-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-lightbulb text-yellow-400"></i>
+            <span id="hintText" class="text-slate-300 font-medium"></span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Footer Info -->
+      <div class="bg-slate-950 p-4 border-t border-slate-800 flex justify-between items-center text-xs text-slate-500">
+        <span>סולמות ונחשים • בית ספר יסודי כיתה ו׳</span>
+        <span>אל תלחצו סתם, דברו והגיעו להסכמה!</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen Modal (Overlay) -->
+  <div id="gameOverModal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-xl bg-gradient-to-b from-slate-900 to-slate-950 border-4 border-yellow-400 rounded-3xl p-8 text-center shadow-2xl relative">
+      <div class="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-yellow-400 text-slate-950 rounded-full w-24 h-24 flex items-center justify-center text-5xl shadow-2xl border-4 border-slate-950">
+        👑
+      </div>
+      
+      <h2 class="text-4xl font-black text-yellow-400 mt-10 mb-2">יש לנו מנצחים!</h2>
+      <p class="text-slate-400 text-sm mb-6">לאחר קרב מתמטי עיקש ופיצוח שברים עשרוניים...</p>
+
+      <!-- Winning Team Highlight Card -->
+      <div id="winnerCard" class="bg-slate-900 border border-slate-800 py-6 px-8 rounded-2xl mb-8 flex flex-col items-center gap-4">
+        <span id="winnerEmoji" class="text-6xl animate-bounce">🦁</span>
+        <h3 id="winnerTeamName" class="text-3xl font-black text-red-500">האדומים ניצחו!</h3>
+        <p class="text-slate-300 text-base max-w-sm">הפגנתם מצוינות בכפל וחילוק שברים עשרוניים והגעתם למשבצת 70!</p>
+      </div>
+
+      <div class="flex gap-4 justify-center">
+        <button onclick="resetGame()" class="px-6 py-3 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-slate-950 font-black rounded-xl text-lg shadow-lg shadow-amber-500/10 transition-all flex items-center gap-2">
+          <i class="fa-solid fa-play"></i>
+          <span>משחק חדש!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Rules Explanatory Modal -->
+  <div id="rulesModal" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-4 mb-4">
+        <h3 class="text-xl font-bold text-teal-400">חוקי המשחק - סולמות ונחשים עשרוניים</h3>
+        <button onclick="closeRulesModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div class="text-right space-y-4 text-slate-300 text-sm md:text-base leading-relaxed">
+        <p>🥇 <strong>המטרה:</strong> להגיע ראשונים למשבצת <strong>70</strong> בראש הלוח!</p>
+        <p>🎲 <strong>איך משחקים?</strong> כל קבוצה מגלגלת את הקובייה בתורה ומתקדמת מספר צעדים מתאים.</p>
+        <p>🎯 <strong>האתגר המתמטי:</strong> עם הנחיתה על כל משבצת, המערכת תציג שאלת שברים עשרוניים (כפל או חילוק):</p>
+        <ul class="list-disc pr-5 space-y-2">
+          <li><strong>משבצת רגילה:</strong> שאלה ברמה בינונית. תשובה נכונה = נשארים במשבצת. תשובה שגויה = חוזרים <strong>משבצת אחת אחורה</strong>.</li>
+          <li><strong>משבצת סולם:</strong> שאלה מאתגרת (בעיה מילולית). תשובה נכונה = <strong>מטפסים במעלה הסולם!</strong> תשובה שגויה = נשארים בתחתית הסולם.</li>
+          <li><strong>משבצת נחש:</strong> שאלה מהירה (טיימר מקוצר). תשובה נכונה = <strong>ניצלתם מהנחש!</strong> תשובה שגויה = מחליקים למטה עד הזנב.</li>
+        </ul>
+        <p>🧑‍🏫 <strong>עצור להסבר (פאוז):</strong> מיועד למורה להקפיא את המשחק והזמן בכל שלב לצורך מתן הסברים על הלוח הכיתתי.</p>
+      </div>
+      <div class="mt-6 text-center">
+        <button onclick="closeRulesModal()" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-all border border-slate-700">
+          הבנתי, בואו נתחיל!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Warning / Safe Sandbox Notice -->
+  <footer class="text-center text-slate-600 text-[10px] mt-2 w-full max-w-7xl mx-auto flex justify-between items-center px-4">
+    <span>פותח לשימוש כיתתי חופשי על גבי מקרנים ולוחות חכמים</span>
+    <span>כל הזכויות שמורות • כיתה ו׳ שברים עשרוניים</span>
+  </footer>
+
+  <!-- Script logic block -->
+  <script>
+    // --- SYNTHETIC SOUND CONTROLLER (Web Audio API) ---
+    const sound = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+      },
+      playTone(freq, type, duration) {
+        try {
+          this.init();
+          if (!this.ctx) return;
+          let osc = this.ctx.createOscillator();
+          let gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch(e) {}
+      },
+      correct() {
+        this.playTone(523.25, 'sine', 0.15); // C5
+        setTimeout(() => this.playTone(659.25, 'sine', 0.15), 100); // E5
+        setTimeout(() => this.playTone(783.99, 'sine', 0.3), 200); // G5
+      },
+      wrong() {
+        this.playTone(392.00, 'triangle', 0.25); // G4
+        setTimeout(() => this.playTone(311.13, 'triangle', 0.35), 150); // Eb4
+      },
+      dice() {
+        this.playTone(200, 'sawtooth', 0.08);
+        setTimeout(() => this.playTone(400, 'sawtooth', 0.08), 80);
+        setTimeout(() => this.playTone(300, 'sawtooth', 0.1), 160);
+      },
+      slide() {
+        let now = this.ctx ? this.ctx.currentTime : 0;
+        this.init();
+        if (!this.ctx) return;
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(150, now + 0.6);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(now + 0.6);
+      },
+      climb() {
+        let now = this.ctx ? this.ctx.currentTime : 0;
+        this.init();
+        if (!this.ctx) return;
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(800, now + 0.6);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(now + 0.6);
+      }
+    };
+
+    // --- GAME CONSTANTS & STATE ---
+    // Increased to 7 rows of 10 columns for a 70-square board
+    const BOARD_ROWS = 7;
+    const BOARD_COLS = 10;
+    const TOTAL_SQUARES = 70;
+
+    // Redefined Ladders Definitions to map perfectly across 1-70 squares (bottom_square -> top_square)
+    const LADDERS = {
+      5: 24,
+      15: 36,
+      32: 51,
+      48: 66
+    };
+
+    // Redefined Snakes Definitions to map perfectly across 1-70 squares (head_square -> tail_square)
+    const SNAKES = {
+      21: 8,
+      38: 19,
+      55: 34,
+      68: 45
+    };
+
+    // Vast, Diverse & Expanded non-repetitive decimal questions bank (Hebrew)
+    // Left-to-right math structures in .q, word problems (type: ladder) have no trailing '='
+    const QUESTION_BANK = [
+      // Regular Multiplications (Type: Regular)
+      { q: "0.4 × 0.2", options: ["0.08", "0.8", "8.0", "0.008"], ans: 0, type: "regular", hint: "הכפילו 4 ב-2, ואז ספרו כמה ספרות עשרוניות יש בשני המספרים יחד (2)." },
+      { q: "0.5 × 0.6", options: ["0.3", "0.03", "3", "0.003"], ans: 0, type: "regular", hint: "5 כפול 6 זה 30. נזיז את הנקודה העשרונית שתי ספרות שמאלה ונקבל 0.30." },
+      { q: "0.04 × 5", options: ["0.2", "0.02", "2", "0.002"], ans: 0, type: "regular", hint: "4 כפול 5 שווה 20. נזיז את הנקודה העשרונית שתי ספרות שמאלה." },
+      { q: "0.9 × 0.3", options: ["0.27", "2.7", "0.027", "27"], ans: 0, type: "regular", hint: "9 כפול 3 שווה 27. יש להציב את הנקודה שתי ספרות שמאלה." },
+      { q: "1.2 × 4", options: ["4.8", "0.48", "48", "0.048"], ans: 0, type: "regular", hint: "12 כפול 4 זה 48. יש ספרה אחת אחרי הנקודה בגורמים." },
+      { q: "0.15 × 2", options: ["0.3", "0.03", "3", "0.003"], ans: 0, type: "regular", hint: "15 מאיות כפול 2 שווה ל-30 מאיות, שהן 3 עשיריות." },
+      { q: "0.08 × 0.3", options: ["0.024", "0.24", "2.4", "0.0024"], ans: 0, type: "regular", hint: "8 כפול 3 זה 24. יש 3 ספרות בסך הכל אחרי הנקודה." },
+      { q: "2.5 × 0.4", options: ["1", "0.1", "10", "0.01"], ans: 0, type: "regular", hint: "25 כפול 4 שווה 100. נזיז את הנקודה שתי ספרות שמאלה." },
+      { q: "0.7 × 0.08", options: ["0.056", "0.56", "5.6", "0.0056"], ans: 0, type: "regular", hint: "7 כפול 8 שווה 56. יש לספור 3 מקומות עשרוניים." },
+      { q: "1.1 × 0.5", options: ["0.55", "5.5", "0.055", "55"], ans: 0, type: "regular", hint: "11 כפול 5 שווה 55. יש 2 מקומות עשרוניים בסך הכל." },
+      { q: "0.03 × 0.3", options: ["0.009", "0.09", "0.9", "9"], ans: 0, type: "regular", hint: "3 כפול 3 שווה 9. יש להחזיר 3 ספרות עשרוניות שמאלה." },
+      { q: "1.5 × 0.3", options: ["0.45", "4.5", "0.045", "45"], ans: 0, type: "regular", hint: "15 כפול 3 שווה 45. נמקם את הנקודה שתי ספרות שמאלה." },
+
+      // Regular Divisions (Type: Regular)
+      { q: "0.8 ÷ 2", options: ["0.4", "0.04", "4", "0.004"], ans: 0, type: "regular", hint: "8 עשיריות לחלק ל-2 שווה ל-4 עשיריות." },
+      { q: "1.2 ÷ 0.3", options: ["4", "0.4", "0.04", "40"], ans: 0, type: "regular", hint: "נכפול את שני האגפים ב-10 לקבלת מספרים שלמים: 12 לחלק ל-3." },
+      { q: "0.36 ÷ 6", options: ["0.06", "0.6", "6", "0.006"], ans: 0, type: "regular", hint: "36 מאיות לחלק ל-6 שווה ל-6 מאיות." },
+      { q: "0.25 ÷ 0.5", options: ["0.5", "0.05", "5", "0.005"], ans: 0, type: "regular", hint: "הרחיבו פי 10 וקבלו 2.5 לחלק ל-5." },
+      { q: "1.5 ÷ 0.5", options: ["3", "0.3", "0.03", "30"], ans: 0, type: "regular", hint: "כמה פעמים חצי נכנס בתוך אחד וחצי?" },
+      { q: "0.09 ÷ 3", options: ["0.03", "0.3", "3", "0.003"], ans: 0, type: "regular", hint: "9 מאיות לחלק ל-3 שווה ל-3 מאיות." },
+      { q: "4.5 ÷ 0.9", options: ["5", "0.5", "0.05", "50"], ans: 0, type: "regular", hint: "זה שקול ל-45 עשיריות לחלק ל-9 עשיריות." },
+      { q: "0.48 ÷ 0.08", options: ["6", "0.6", "0.06", "60"], ans: 0, type: "regular", hint: "כיוון שלשניהם יש 2 ספרות אחרי הנקודה, זה כמו 48 לחלק ל-8." },
+      { q: "0.72 ÷ 0.9", options: ["0.8", "0.08", "8", "80"], ans: 0, type: "regular", hint: "נרחיב פי 10 ונקבל 7.2 לחלק ל-9." },
+      { q: "2.4 ÷ 0.06", options: ["40", "4", "0.4", "0.04"], ans: 0, type: "regular", hint: "נרחיב פי 100 ונקבל 240 לחלק ל-6." },
+
+      // Word Problems (Type: Ladder, no trailing '=' or unnecessary '= ?' signs)
+      { q: "ליעל יש 3 חבלים, כל חבל באורך 0.4 מטר. מה האורך הכולל של שלושת החבלים במטרים?", options: ["1.2 מטר", "0.12 מטר", "12 מטר", "0.012 מטר"], ans: 0, type: "ladder", hint: "נחשב 3 פעמים 0.4 מטר, שזה תרגיל כפל: 3 כפול 0.4." },
+      { q: "קילוגרם אחד של תפוחים עולה 4.5 שקלים. כמה יעלו 0.2 קילוגרם של תפוחים?", options: ["0.9 שקלים", "9 שקלים", "0.09 שקלים", "90 שקלים"], ans: 0, type: "ladder", hint: "עלינו לבצע כפל בין המחיר לקילוגרם למשקל: 4.5 כפול 0.2." },
+      { q: "סרט ארוך באורך 2.4 מטר נחתך לחתיכות קטנות שוות, כאשר כל חתיכה היא באורך 0.3 מטר. כמה חתיכות סרט נקבל?", options: ["8 חתיכות", "0.8 חתיכה", "80 חתיכות", "0.08 חתיכה"], ans: 0, type: "ladder", hint: "עלינו לחלק את האורך הכולל באורך כל חתיכה: 2.4 לחלק ל-0.3." },
+      { q: "דני קנה 4 מחברות מיוחדות, ועל כל אחת שילם 2.25 שקלים. כמה שילם דני בסך הכל?", options: ["9 שקלים", "0.9 שקלים", "90 שקלים", "0.09 שקלים"], ans: 0, type: "ladder", hint: "נבצע כפל של מספר המחברות במחיר מחברת אחת: 4 כפול 2.25." },
+      { q: "ארז רוצה לחלק בקבוק מיץ של 1.8 ליטר שווה בשווה בין 6 כוסות. כמה ליטר מיץ יימזג לכל כוס?", options: ["0.3 ליטר", "3 ליטר", "0.03 ליטר", "30 ליטר"], ans: 0, type: "ladder", hint: "נבצע חילוק של כמות המיץ הכוללת במספר הכוסות: 1.8 לחלק ל-6." },
+      { q: "רוחב מלבן הוא 0.6 מטר ואורכו 1.5 מטר. מהו שטח המלבן במטרים רבועים?", options: ["0.9 מ״ר", "9 מ״ר", "0.09 מ״ר", "90 מ״ר"], ans: 0, type: "ladder", hint: "נחשב שטח באמצעות כפל של אורך ברוחב: 1.5 כפול 0.6." },
+      { q: "נועה קנתה 5 בקבוקי מים קטנים. כל בקבוק מכיל 0.35 ליטר מים. כמה ליטר מים קנתה נועה בסך הכל?", options: ["1.75 ליטר", "17.5 ליטר", "0.175 ליטר", "175 ליטר"], ans: 0, type: "ladder", hint: "נבצע כפל של מספר הבקבוקים בנפח של בקבוק אחד: 5 כפול 0.35." },
+      { q: "שוקולד גדול במשקל 1.25 קילוגרם חולק באופן שווה בין 5 ילדים. כמה קילוגרם שוקולד קיבל כל ילד?", options: ["0.25 ק״ג", "2.5 ק״ג", "0.025 ק״ג", "25 ק״ג"], ans: 0, type: "ladder", hint: "נחלק את משקל השוקולד הכולל ב-5: 1.25 לחלק ל-5." },
+      { q: "גנן שותל 8 פרחים בשורה, כאשר המרחק בין כל פרח לפרח הוא 0.15 מטר. מה המרחק הכולל בין הפרח הראשון לאחרון?", options: ["1.05 מטר", "1.2 מטר", "1.5 מטר", "0.9 מטר"], ans: 0, type: "ladder", hint: "בין 8 פרחים יש בדיוק 7 מרווחים. נכפול 7 ב-0.15." },
+
+      // Quick-Fire Questions (Type: Snake)
+      { q: "0.2 × 0.8", options: ["0.16", "1.6", "16", "0.016"], ans: 0, type: "snake", hint: "מהרו! 2 כפול 8 שווה ל-16. יש להוסיף שתי ספרות אחרי הנקודה." },
+      { q: "0.64 ÷ 8", options: ["0.08", "0.8", "8", "0.008"], ans: 0, type: "snake", hint: "מהרו! 64 מאיות לחלק ל-8 הן 8 מאיות." },
+      { q: "0.07 × 9", options: ["0.63", "6.3", "63", "0.063"], ans: 0, type: "snake", hint: "מהרו! 7 מאיות כפול 9 הן 63 מאיות." },
+      { q: "3.2 ÷ 0.4", options: ["8", "0.8", "0.08", "80"], ans: 0, type: "snake", hint: "מהרו! זה שקול לחלוקת 32 ב-4." },
+      { q: "0.11 × 5", options: ["0.55", "5.5", "55", "0.055"], ans: 0, type: "snake", hint: "מהרו! 11 מאיות כפול 5." },
+      { q: "0.49 ÷ 0.7", options: ["0.7", "0.07", "7", "70"], ans: 0, type: "snake", hint: "מהרו! 49 מאיות לחלק ל-7 עשיריות שווה ל-7 עשיריות." },
+      { q: "0.3 × 0.4", options: ["0.12", "1.2", "12", "0.012"], ans: 0, type: "snake", hint: "מהרו! 3 כפול 4 שווה ל-12. נזיז 2 ספרות שמאלה." },
+      { q: "0.81 ÷ 9", options: ["0.09", "0.9", "9", "0.009"], ans: 0, type: "snake", hint: "מהרו! 81 מאיות לחלק ל-9 הן 9 מאיות." },
+      { q: "0.05 × 4", options: ["0.2", "0.02", "2", "0.002"], ans: 0, type: "snake", hint: "מהרו! 5 מאיות כפול 4 הן 20 מאיות, שהן 2 עשיריות." }
+    ];
+
+    let gameState = {
+      turn: 'red', // 'red' or 'blue'
+      positions: { red: 1, blue: 1 },
+      isRolling: false,
+      isPaused: false,
+      currentQuestion: null,
+      timerInterval: null,
+      timerValue: 45,
+      pendingMove: 0, // Store dice roll to execute after math question is solved
+      boardGrid: [],
+      lastLandedSquare: 1,
+      squareTypeLanded: 'regular' // 'regular', 'ladder', 'snake'
+    };
+
+    // Initialize Web App
+    window.onload = function() {
+      buildBoardGrid();
+      drawSnakesAndLadders();
+      updateUI();
+      sound.init();
+
+      // Recalculate snakes & ladders overlay on window resize
+      window.addEventListener('resize', () => {
+        drawSnakesAndLadders();
+      });
+
+      // Quick visual prompt at start
+      showBanner("תור הקבוצה האדומה!", "bg-red-600 border-red-400 text-white");
+    };
+
+    // --- BOARD GENERATION ---
+    // Generates exactly 70 squares, 7 rows x 10 cols zigzag
+    function buildBoardGrid() {
+      const boardElement = document.getElementById('snakesLaddersBoard');
+      boardElement.innerHTML = '';
+      gameState.boardGrid = [];
+
+      for (let r = BOARD_ROWS - 1; r >= 0; r--) {
+        const isRowEven = r % 2 === 0; // Alternating LtoR, RtoL direction
+        let rowCols = [];
+        
+        for (let c = 0; c < BOARD_COLS; c++) {
+          let squareNum;
+          if (isRowEven) {
+            squareNum = (r * BOARD_COLS) + c + 1;
+          } else {
+            squareNum = (r * BOARD_COLS) + (BOARD_COLS - c);
+          }
+          rowCols.push(squareNum);
+        }
+        
+        rowCols.forEach(num => {
+          const square = document.createElement('div');
+          square.id = `square-${num}`;
+          
+          // Color coding scheme
+          let bgClass = "bg-slate-900 border-slate-800";
+          let textClass = "text-slate-500";
+          
+          if (num % 2 === 0) {
+            bgClass = "bg-slate-850 border-slate-800";
+          }
+          
+          let specialBadge = "";
+          if (LADDERS[num]) {
+            bgClass = "bg-emerald-950/40 border-emerald-800/60";
+            textClass = "text-emerald-400 font-extrabold";
+            specialBadge = `<div class="absolute top-1 left-1 text-[8px] md:text-[10px] bg-emerald-500 text-slate-950 font-black px-1 rounded flex items-center gap-0.5"><i class="fa-solid fa-arrow-up"></i> ${LADDERS[num]}</div>`;
+          } else if (SNAKES[num]) {
+            bgClass = "bg-rose-950/40 border-rose-800/60";
+            textClass = "text-rose-400 font-extrabold";
+            specialBadge = `<div class="absolute top-1 left-1 text-[8px] md:text-[10px] bg-rose-500 text-slate-950 font-black px-1 rounded flex items-center gap-0.5"><i class="fa-solid fa-arrow-down"></i> ${SNAKES[num]}</div>`;
+          }
+
+          square.className = `relative flex flex-col justify-end p-1 border ${bgClass} rounded-lg transition-all select-none`;
+          square.innerHTML = `
+            ${specialBadge}
+            <span class="absolute bottom-1 right-1.5 text-xs md:text-lg font-black ${textClass}">${num}</span>
+            <div id="tokens-container-${num}" class="flex gap-1 justify-center items-center w-full h-2/3 mb-3 z-10"></div>
+          `;
+          
+          boardElement.appendChild(square);
+        });
+      }
+      renderPlayerTokens();
+    }
+
+    // Render tokens onto board in real time
+    function renderPlayerTokens() {
+      // Clear containers
+      for (let i = 1; i <= TOTAL_SQUARES; i++) {
+        const container = document.getElementById(`tokens-container-${i}`);
+        if (container) container.innerHTML = '';
+      }
+
+      // Red Token
+      const redPos = gameState.positions.red;
+      const redContainer = document.getElementById(`tokens-container-${redPos}`);
+      if (redContainer) {
+        redContainer.innerHTML += `
+          <div class="w-4 h-4 md:w-7 md:h-7 rounded-full bg-gradient-to-br from-red-500 to-rose-700 border-2 border-white flex items-center justify-center shadow-lg transform scale-110 animate-bounce transition-all duration-300 animate-pulse" title="האריות האדומים">
+            <span class="text-[10px] md:text-xs">🦁</span>
+          </div>
+        `;
+      }
+
+      // Blue Token
+      const bluePos = gameState.positions.blue;
+      const blueContainer = document.getElementById(`tokens-container-${bluePos}`);
+      if (blueContainer) {
+        blueContainer.innerHTML += `
+          <div class="w-4 h-4 md:w-7 md:h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-700 border-2 border-white flex items-center justify-center shadow-lg transform scale-110 animate-bounce transition-all duration-300 animate-pulse" title="הדולפינים הכחולים">
+            <span class="text-[10px] md:text-xs">🐬</span>
+          </div>
+        `;
+      }
+    }
+
+    // Draw overlay Canvas for Snakes and Ladders paths
+    function drawSnakesAndLadders() {
+      const canvas = document.getElementById('boardCanvas');
+      const container = canvas.parentElement;
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      function getSquareCenter(squareNum) {
+        const cell = document.getElementById(`square-${squareNum}`);
+        if (!cell) return { x: 0, y: 0 };
+        
+        const rect = cell.getBoundingClientRect();
+        const parentRect = container.getBoundingClientRect();
+        
+        const x = rect.left - parentRect.left + rect.width / 2;
+        const y = rect.top - parentRect.top + rect.height / 2;
+        return { x, y };
+      }
+
+      // Draw Ladders (Emerald)
+      ctx.lineWidth = 3.5;
+      for (let start in LADDERS) {
+        let end = LADDERS[start];
+        let pStart = getSquareCenter(start);
+        let pEnd = getSquareCenter(end);
+
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)'; // emerald
+        ctx.beginPath();
+        
+        let dx = pEnd.x - pStart.x;
+        let dy = pEnd.y - pStart.y;
+        let len = Math.sqrt(dx*dx + dy*dy);
+        let px = -dy / len * 8; // offset vector
+        let py = dx / len * 8;
+
+        ctx.moveTo(pStart.x + px, pStart.y + py);
+        ctx.lineTo(pEnd.x + px, pEnd.y + py);
+        ctx.moveTo(pStart.x - px, pStart.y - py);
+        ctx.lineTo(pEnd.x - px, pEnd.y - py);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+        ctx.lineWidth = 2.5;
+        let rungs = 7;
+        for (let i = 1; i < rungs; i++) {
+          let t = i / rungs;
+          let cx = pStart.x + dx * t;
+          let cy = pStart.y + dy * t;
+          ctx.beginPath();
+          ctx.moveTo(cx + px, cy + py);
+          ctx.lineTo(cx - px, cy - py);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.9)';
+        ctx.beginPath();
+        ctx.arc(pEnd.x, pEnd.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw Snakes (Rose/Crimson curvy lines)
+      for (let start in SNAKES) {
+        let end = SNAKES[start];
+        let pStart = getSquareCenter(start); // Head (top)
+        let pEnd = getSquareCenter(end);     // Tail (bottom)
+
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)'; // rose
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        
+        ctx.moveTo(pStart.x, pStart.y);
+        let dx = pEnd.x - pStart.x;
+        let dy = pEnd.y - pStart.y;
+        
+        let cx1 = pStart.x + dx * 0.25 + Math.sin(0) * 25;
+        let cy1 = pStart.y + dy * 0.25;
+        let cx2 = pStart.x + dx * 0.75 - Math.sin(1) * 25;
+        let cy2 = pStart.y + dy * 0.75;
+        
+        ctx.bezierCurveTo(cx1, cy1, cx2, cy2, pEnd.x, pEnd.y);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(153, 27, 27, 1)';
+        ctx.beginPath();
+        ctx.arc(pStart.x, pStart.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pStart.x - 2.5, pStart.y - 1, 2, 0, Math.PI * 2);
+        ctx.arc(pStart.x + 2.5, pStart.y - 1, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // --- UTILITIES & SYSTEM STATE ---
+    function openRulesModal() {
+      document.getElementById('rulesModal').classList.remove('hidden');
+    }
+    function closeRulesModal() {
+      document.getElementById('rulesModal').classList.add('hidden');
+    }
+
+    function togglePauseGame() {
+      gameState.isPaused = !gameState.isPaused;
+      const pauseOverlay = document.getElementById('boardPauseOverlay');
+      const pauseText = document.getElementById('pauseText');
+      const pauseIcon = document.getElementById('pauseIcon');
+
+      if (gameState.isPaused) {
+        pauseOverlay.classList.remove('hidden');
+        pauseText.innerText = 'המשך משחק';
+        pauseIcon.className = 'fa-solid fa-play';
+        if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      } else {
+        pauseOverlay.classList.add('hidden');
+        pauseText.innerText = 'עצור להסבר (פאוז)';
+        pauseIcon.className = 'fa-solid fa-pause';
+        if (!document.getElementById('mathModal').classList.contains('hidden')) {
+          resumeModalTimer();
+        }
+      }
+    }
+
+    function confirmReset() {
+      if (confirm("האם ברצונכם לאפס את המשחק ולהתחיל מחדש? כל ההתקדמות תימחק.")) {
+        resetGame();
+      }
+    }
+
+    function resetGame() {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      
+      gameState = {
+        turn: 'red',
+        positions: { red: 1, blue: 1 },
+        isRolling: false,
+        isPaused: false,
+        currentQuestion: null,
+        timerInterval: null,
+        timerValue: 45,
+        pendingMove: 0,
+        boardGrid: [],
+        lastLandedSquare: 1,
+        squareTypeLanded: 'regular'
+      };
+
+      document.getElementById('redSquareText').innerText = "1";
+      document.getElementById('blueSquareText').innerText = "1";
+      document.getElementById('redLog').innerHTML = '<p class="text-red-400/80">• משחק חדש החל! בהצלחה לאריות האדומים!</p>';
+      document.getElementById('blueLog').innerHTML = '<p class="text-blue-400/80">• משחק חדש החל! בהצלחה לדולפינים הכחולים!</p>';
+      
+      document.getElementById('boardPauseOverlay').classList.add('hidden');
+      document.getElementById('mathModal').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.add('hidden');
+      
+      buildBoardGrid();
+      drawSnakesAndLadders();
+      updateUI();
+      showBanner("משחק חדש מתחיל! תור האדומים", "bg-red-600 border-red-400 text-white");
+    }
+
+    function showBanner(text, classes) {
+      const banner = document.getElementById('turnBanner');
+      const content = document.getElementById('turnBannerContent');
+      
+      content.className = `px-8 py-3.5 rounded-2xl text-xl md:text-3xl font-black shadow-2xl border-4 flex items-center justify-center gap-3 text-center ${classes}`;
+      content.innerHTML = text;
+
+      banner.classList.remove('scale-0', 'opacity-0');
+      banner.classList.add('scale-100', 'opacity-100');
+
+      setTimeout(() => {
+        banner.classList.remove('scale-100', 'opacity-100');
+        banner.classList.add('scale-0', 'opacity-0');
+      }, 3500);
+    }
+
+    // --- GAMEPLAY PLAY-LOOP ENGINE ---
+    function rollDice() {
+      if (gameState.isRolling || gameState.isPaused) return;
+      if (!document.getElementById('mathModal').classList.contains('hidden')) return;
+
+      gameState.isRolling = true;
+      sound.dice();
+
+      const rollVal = Math.floor(Math.random() * 6) + 1;
+      gameState.pendingMove = rollVal;
+
+      document.getElementById('currentStatusMsg').innerText = `מגלגלים...`;
+
+      const dice = document.getElementById('diceCube');
+      const xRot = Math.floor(Math.random() * 4 + 4) * 360;
+      const yRot = Math.floor(Math.random() * 4 + 4) * 360;
+
+      let finalX = 0, finalY = 0;
+      switch(rollVal) {
+        case 1: finalX = 0; finalY = 0; break;
+        case 6: finalX = 0; finalY = 180; break;
+        case 2: finalX = 0; finalY = -90; break;
+        case 5: finalX = 0; finalY = 90; break;
+        case 3: finalX = -90; finalY = 0; break;
+        case 4: finalX = 90; finalY = 0; break;
+      }
+
+      dice.style.transform = `rotateX(${xRot + finalX}deg) rotateY(${yRot + finalY}deg)`;
+
+      setTimeout(() => {
+        gameState.isRolling = false;
+        logTurnActivity(`גלגלו ${rollVal}! כעת עליהם לענות על השאלה...`);
+        executeMovementSequence(rollVal);
+      }, 1500);
+    }
+
+    function executeMovementSequence(steps) {
+      const activeTeam = gameState.turn;
+      let curPos = gameState.positions[activeTeam];
+      let targetPos = curPos + steps;
+
+      if (targetPos > TOTAL_SQUARES) {
+        targetPos = TOTAL_SQUARES;
+      }
+
+      let stepsTaken = 0;
+      const moveInterval = setInterval(() => {
+        if (stepsTaken < steps && gameState.positions[activeTeam] < TOTAL_SQUARES) {
+          gameState.positions[activeTeam]++;
+          renderPlayerTokens();
+          sound.playTone(440 + (stepsTaken * 50), 'sine', 0.1);
+          stepsTaken++;
+          
+          if (activeTeam === 'red') {
+            document.getElementById('redSquareText').innerText = gameState.positions.red;
+          } else {
+            document.getElementById('blueSquareText').innerText = gameState.positions.blue;
+          }
+        } else {
+          clearInterval(moveInterval);
+          triggerMathChallenge(gameState.positions[activeTeam]);
+        }
+      }, 250);
+    }
+
+    // --- MATH CHALLENGE & MODAL CONTROLLER ---
+    function triggerMathChallenge(landedSquare) {
+      gameState.lastLandedSquare = landedSquare;
+
+      let type = 'regular';
+      let title = 'אתגר עשרוני!';
+      let typeText = 'שאלה רגילה';
+      
+      if (LADDERS[landedSquare]) {
+        type = 'ladder';
+        title = 'סולם לפניכם! פתרו את השאלה המילולית כדי לטפס';
+        typeText = 'אתגר סולם';
+      } else if (SNAKES[landedSquare]) {
+        type = 'snake';
+        title = 'נחש אורב! שאלה מהירה - חצי זמן!';
+        typeText = 'אתגר נחש מהיר';
+      }
+
+      gameState.squareTypeLanded = type;
+
+      const matches = QUESTION_BANK.filter(q => q.type === type);
+      const pickedQuestion = matches[Math.floor(Math.random() * matches.length)] || QUESTION_BANK[0];
+      gameState.currentQuestion = pickedQuestion;
+
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalTypeBadge').innerText = typeText;
+      
+      const modalBox = document.getElementById('modalBox');
+      modalBox.className = `w-full max-w-3xl bg-slate-900 border-4 rounded-3xl overflow-hidden shadow-2xl transition-all duration-300 ${type === 'ladder' ? 'border-emerald-500 shadow-emerald-900/40' : type === 'snake' ? 'border-rose-500 shadow-rose-900/40' : 'border-slate-700'}`;
+
+      const mathQuestion = document.getElementById('mathQuestion');
+      
+      if (type === 'ladder') {
+        mathQuestion.removeAttribute('dir');
+        mathQuestion.innerText = pickedQuestion.q;
+      } else {
+        mathQuestion.setAttribute('dir', 'ltr');
+        mathQuestion.innerText = `${pickedQuestion.q} = ?`;
+      }
+
+      document.getElementById('showHintBtn').classList.remove('hidden');
+      document.getElementById('hintContentBox').classList.add('hidden');
+      document.getElementById('hintText').innerText = pickedQuestion.hint;
+
+      const optionsOrder = [0, 1, 2, 3];
+      optionsOrder.sort(() => Math.random() - 0.5);
+
+      gameState.buttonIndexMap = [];
+      
+      for (let i = 0; i < 4; i++) {
+        const optionIndex = optionsOrder[i];
+        gameState.buttonIndexMap[i] = optionIndex;
+
+        const choiceBtn = document.getElementById(`choice${i}`);
+        const choiceText = document.getElementById(`choiceText${i}`);
+        
+        choiceBtn.className = "option-btn p-5 bg-slate-800 hover:bg-slate-750 active:scale-98 text-xl md:text-2xl font-extrabold text-slate-100 rounded-2xl border-2 border-slate-700/80 transition-all flex justify-between items-center text-right shadow-md";
+        choiceBtn.disabled = false;
+
+        choiceText.innerText = pickedQuestion.options[optionIndex];
+      }
+
+      gameState.timerValue = (type === 'snake') ? 25 : 45; 
+      document.getElementById('countdownTimer').innerText = gameState.timerValue;
+
+      document.getElementById('mathModal').classList.remove('hidden');
+
+      resumeModalTimer();
+    }
+
+    function revealHint() {
+      document.getElementById('showHintBtn').classList.add('hidden');
+      document.getElementById('hintContentBox').classList.remove('hidden');
+      sound.playTone(550, 'sine', 0.1);
+    }
+
+    function resumeModalTimer() {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+
+      gameState.timerInterval = setInterval(() => {
+        if (!gameState.isPaused) {
+          gameState.timerValue--;
+          document.getElementById('countdownTimer').innerText = gameState.timerValue;
+
+          if (gameState.timerValue <= 5 && gameState.timerValue > 0) {
+            sound.playTone(300, 'sine', 0.05);
+          }
+
+          if (gameState.timerValue <= 0) {
+            clearInterval(gameState.timerInterval);
+            handleTimeOut();
+          }
+        }
+      }, 1000);
+    }
+
+    function handleTimeOut() {
+      logTurnActivity("הזמן תם! לא הספקתם לענות.");
+      revealCorrectAnswer();
+      sound.wrong();
+
+      setTimeout(() => {
+        closeMathModal();
+        applyPenalty();
+      }, 3000);
+    }
+
+    function submitAnswer(btnIndex) {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`choice${i}`).disabled = true;
+      }
+
+      const selectedOptionIndex = gameState.buttonIndexMap[btnIndex];
+      const correctOptionIndex = gameState.currentQuestion.ans;
+
+      const selectedBtn = document.getElementById(`choice${btnIndex}`);
+
+      if (selectedOptionIndex === correctOptionIndex) {
+        selectedBtn.classList.add('bg-emerald-600', 'border-emerald-400', 'text-white', 'scale-105');
+        sound.correct();
+        logTurnActivity("תשובה נכונה! כל הכבוד.");
+
+        setTimeout(() => {
+          closeMathModal();
+          applyReward();
+        }, 2000);
+      } else {
+        selectedBtn.classList.add('bg-rose-600', 'border-rose-400', 'text-white');
+        sound.wrong();
+        logTurnActivity("תשובה שגויה!");
+
+        revealCorrectAnswer();
+
+        setTimeout(() => {
+          closeMathModal();
+          applyPenalty();
+        }, 3000);
+      }
+    }
+
+    function revealCorrectAnswer() {
+      const correctOptionIndex = gameState.currentQuestion.ans;
+      const btnIndex = gameState.buttonIndexMap.indexOf(correctOptionIndex);
+      if (btnIndex !== -1) {
+        const correctBtn = document.getElementById(`choice${btnIndex}`);
+        correctBtn.classList.remove('bg-slate-800');
+        correctBtn.classList.add('bg-emerald-600', 'border-emerald-400', 'text-white', 'animate-pulse');
+      }
+    }
+
+    function closeMathModal() {
+      document.getElementById('mathModal').classList.add('hidden');
+    }
+
+    // --- REWARDS AND PENALTIES SYSTEMS ---
+    function applyReward() {
+      const activeTeam = gameState.turn;
+      const landedSquare = gameState.lastLandedSquare;
+
+      if (gameState.squareTypeLanded === 'ladder') {
+        const targetLadderEnd = LADDERS[landedSquare];
+        logTurnActivity(`עניתם נכון וטיפסתם בסולם ממשבצת ${landedSquare} למשבצת ${targetLadderEnd}!`);
+        sound.climb();
+
+        gameState.positions[activeTeam] = targetLadderEnd;
+        renderPlayerTokens();
+        
+      } else if (gameState.squareTypeLanded === 'snake') {
+        logTurnActivity(`ניצלתם מהנחש! אתם נשארים בבטחה במשבצת ${landedSquare}.`);
+      } else {
+        logTurnActivity(`תשובה נכונה! אתם נשארים במשבצת ${landedSquare}.`);
+      }
+
+      checkForWinCondition();
+    }
+
+    function applyPenalty() {
+      const activeTeam = gameState.turn;
+      const landedSquare = gameState.lastLandedSquare;
+
+      if (gameState.squareTypeLanded === 'ladder') {
+        logTurnActivity(`תשובה לא נכונה. לא הצלחתם לטפס בסולם. נשארתם בתחתית במשבצת ${landedSquare}.`);
+      } else if (gameState.squareTypeLanded === 'snake') {
+        const targetSnakeTail = SNAKES[landedSquare];
+        logTurnActivity(`הנחש הכיש אתכם! החלקתם למטה ממשבצת ${landedSquare} אל משבצת ${targetSnakeTail}.`);
+        sound.slide();
+
+        gameState.positions[activeTeam] = targetSnakeTail;
+        renderPlayerTokens();
+
+      } else {
+        let penaltySquare = landedSquare - 1;
+        if (penaltySquare < 1) penaltySquare = 1;
+
+        logTurnActivity(`עניתם שגוי. עליכם לסגת משבצת אחת אחורה למשבצת ${penaltySquare}.`);
+        gameState.positions[activeTeam] = penaltySquare;
+        renderPlayerTokens();
+      }
+
+      checkForWinCondition();
+    }
+
+    function checkForWinCondition() {
+      const redPos = gameState.positions.red;
+      const bluePos = gameState.positions.blue;
+
+      if (redPos >= TOTAL_SQUARES) {
+        triggerWinnerScreen('red');
+      } else if (bluePos >= TOTAL_SQUARES) {
+        triggerWinnerScreen('blue');
+      } else {
+        switchTurn();
+      }
+    }
+
+    function switchTurn() {
+      gameState.turn = (gameState.turn === 'red') ? 'blue' : 'red';
+      updateUI();
+      
+      const nextTeamName = (gameState.turn === 'red') ? "האדומה" : "הכחולה";
+      const bannerClass = (gameState.turn === 'red') ? "bg-red-600 border-red-400 text-white" : "bg-blue-600 border-blue-400 text-white";
+      
+      showBanner(`תור הקבוצה ${nextTeamName}!`, bannerClass);
+    }
+
+    function updateUI() {
+      const redCard = document.getElementById('teamRedCard');
+      const blueCard = document.getElementById('teamBlueCard');
+      const statusMsg = document.getElementById('currentStatusMsg');
+
+      const redNotice = document.getElementById('redTurnNotice');
+      const blueNotice = document.getElementById('blueTurnNotice');
+
+      const redCrown = document.querySelector('.red-turn-crown');
+      const blueCrown = document.querySelector('.blue-turn-crown');
+
+      if (gameState.turn === 'red') {
+        redCard.classList.add('active-red-glow');
+        blueCard.classList.remove('active-blue-glow');
+        
+        statusMsg.innerText = "תור האריות האדומים לגלגל!";
+        statusMsg.className = "text-base md:text-lg font-black text-red-500 animate-pulse";
+
+        redNotice.classList.remove('hidden');
+        blueNotice.classList.add('hidden');
+
+        redCrown.classList.remove('hidden');
+        blueCrown.classList.add('hidden');
+      } else {
+        blueCard.classList.add('active-blue-glow');
+        redCard.classList.remove('active-red-glow');
+
+        statusMsg.innerText = "תור הדולפינים הכחולים לגלגל!";
+        statusMsg.className = "text-base md:text-lg font-black text-blue-500 animate-pulse";
+
+        blueNotice.classList.remove('hidden');
+        redNotice.classList.add('hidden');
+
+        blueCrown.classList.remove('hidden');
+        redCrown.classList.add('hidden');
+      }
+
+      document.getElementById('redSquareText').innerText = gameState.positions.red;
+      document.getElementById('blueSquareText').innerText = gameState.positions.blue;
+    }
+
+    function logTurnActivity(msg) {
+      const targetLogId = (gameState.turn === 'red') ? 'redLog' : 'blueLog';
+      const logBox = document.getElementById(targetLogId);
+      const colorText = (gameState.turn === 'red') ? 'text-red-400' : 'text-blue-400';
+
+      logBox.innerHTML += `<p class="${colorText} mt-1 font-semibold">• ${msg}</p>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // --- WINNING SYSTEM & CONFETTI CANVAS ---
+    function triggerWinnerScreen(winningTeam) {
+      const modal = document.getElementById('gameOverModal');
+      const emoji = document.getElementById('winnerEmoji');
+      const name = document.getElementById('winnerTeamName');
+
+      if (winningTeam === 'red') {
+        emoji.innerText = '🦁';
+        name.innerText = 'האדומים ניצחו!';
+        name.className = 'text-3xl font-black text-red-500';
+      } else {
+        emoji.innerText = '🐬';
+        name.innerText = 'הכחולים ניצחו!';
+        name.className = 'text-3xl font-black text-blue-500';
+      }
+
+      modal.classList.remove('hidden');
+      initConfetti();
+    }
+
+    let confettiActive = false;
+    function initConfetti() {
+      const canvas = document.getElementById('confetti');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const particles = [];
+      const colors = ['#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+      
+      confettiActive = true;
+
+      for (let i = 0; i < 150; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          size: Math.random() * 8 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          speedX: Math.random() * 4 - 2,
+          speedY: Math.random() * 5 + 3,
+          rotation: Math.random() * 360,
+          rotationSpeed: Math.random() * 4 - 2
+        });
+      }
+
+      function animate() {
+        if (!confettiActive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        particles.forEach(p => {
+          p.x += p.speedX;
+          p.y += p.speedY;
+          p.rotation += p.rotationSpeed;
+
+          if (p.y > canvas.height) {
+            p.y = -20;
+            p.x = Math.random() * canvas.width;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation * Math.PI / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          ctx.restore();
+        });
+
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+
+      setTimeout(() => {
+        confettiActive = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }, 15000);
+    }
+  </script>
+</body>
+</html>
